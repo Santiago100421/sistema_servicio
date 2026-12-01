@@ -77,7 +77,7 @@ function PanelAdmin() {
                 <tr key={s.id}>
                   <td><BadgeTipo tipo={s.tipo} /></td>
                   <td>{s.profNombre}</td>
-                  <td><DetalleSolicitud s={s} /></td>
+                  <td><DetalleSolicitud s={s} admin /></td>
                   <td>
                     <div className="d-flex gap-2">
                       <button className="btn btn-sm btn-success" onClick={intentar(() => resolver(s.id, true))}><i className="bi bi-check-lg me-1"></i> Aceptar</button>
@@ -99,13 +99,12 @@ function PanelAdmin() {
         </div>
         <div className="table-responsive">
           <table className="table table-hover align-middle">
-            <thead className="table-light"><tr><th>Nombre</th><th>Departamento</th><th>Correo</th><th>Cupo Actual</th><th>Acciones</th></tr></thead>
+            <thead className="table-light"><tr><th>Nombre</th><th>Programa</th><th>Cupo Actual</th><th>Acciones</th></tr></thead>
             <tbody>
               {profesores.map((p) => (
                 <tr key={p.id}>
                   <td className="fw-semibold">{p.nombre}</td>
-                  <td>{p.departamento}</td>
-                  <td>{p.correo}</td>
+                  <td>{p.programa}</td>
                   <td><span className="badge bg-secondary">{p.alumnos.length} / {LIMITE_ASESORADOS}</span></td>
                   <td><button className="btn btn-sm btn-outline-danger" onClick={() => borrarProfesor(p)}><i className="bi bi-trash me-1"></i> Eliminar</button></td>
                 </tr>

@@ -74,10 +74,11 @@ export default function Profesores() {
               <span className="badge bg-light text-dark">{prof.alumnos.length} / {LIMITE_ASESORADOS} Asesorados</span>
             </div>
             <div className="card-body p-4">
-              <div className="d-flex justify-content-between align-items-center mb-3">
+              <div className="d-flex justify-content-between align-items-center mb-1">
                 <h4 className="fw-bold mb-0">{prof.nombre}</h4>
                 <span className="badge bg-success px-3 py-2 rounded-pill">Activo</span>
               </div>
+              <p className="text-muted mb-3">Programa: {prof.programa}</p>
 
               <div className={`alert ${libres > 0 ? 'alert-info' : 'alert-danger'} py-2`}>
                 {libres > 0
@@ -88,17 +89,15 @@ export default function Profesores() {
               <h6 className="fw-bold mt-4 mb-3"><i className="bi bi-people me-2 text-primary"></i>Alumnos Asesorados</h6>
               <div className="table-responsive">
                 <table className="table table-bordered align-middle">
-                  <thead className="table-light"><tr><th>No.</th><th>Matrícula</th><th>Nombre</th><th>Programa</th></tr></thead>
+                  <thead className="table-light"><tr><th>No.</th><th>Nombre</th></tr></thead>
                   <tbody>
                     {prof.alumnos.map((al, i) => (
-                      <tr key={al.matricula}>
+                      <tr key={al.boleta}>
                         <td>{i + 1}</td>
-                        <td>{al.matricula}</td>
                         <td>{al.nombre} {al.bajaPendiente && <span className="badge bg-warning text-dark ms-1">Baja en trámite</span>}</td>
-                        <td>{al.programa}</td>
                       </tr>
                     ))}
-                    {prof.alumnos.length === 0 && <tr><td colSpan="4" className="text-center text-muted">Sin alumnos asignados.</td></tr>}
+                    {prof.alumnos.length === 0 && <tr><td colSpan="2" className="text-center text-muted">Sin alumnos asignados.</td></tr>}
                   </tbody>
                 </table>
               </div>

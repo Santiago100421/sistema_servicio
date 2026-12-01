@@ -2,16 +2,13 @@ export function BadgeTipo({ tipo }) {
   return <span className={`badge ${tipo === 'ALTA' ? 'bg-success' : 'bg-danger'}`}>{tipo}</span>
 }
 
-export function DetalleSolicitud({ s }) {
-  return s.tipo === 'ALTA' ? (
+// admin=true muestra también el correo (solo para validar; no se muestra en la vista pública)
+export function DetalleSolicitud({ s, admin = false }) {
+  return (
     <>
-      <strong>{s.matricula}</strong> - {s.nombre} ({s.programa})
-      <br /><small className="text-muted">Tesis: {s.tesis}</small>
-    </>
-  ) : (
-    <>
-      <strong>{s.matricula}</strong> - {s.nombre}
-      <br /><small className="text-muted">Motivo: {s.motivo}</small>
+      <strong>{s.boleta}</strong> - {s.nombre}
+      {s.tipo === 'ALTA' && admin && <><br /><small className="text-muted">{s.correo}</small></>}
+      {s.tipo === 'BAJA' && <><br /><small className="text-muted">Motivo: {s.motivo}</small></>}
     </>
   )
 }
