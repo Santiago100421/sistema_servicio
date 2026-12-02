@@ -29,7 +29,7 @@ function Kpi({ color, icono, titulo, valor, nota }) {
 }
 
 export default function Layout() {
-  const { profesores, solicitudes, esAdmin, logout, cargando } = useData()
+  const { profesores, solicitudes, esAdmin, logout, cargando, error } = useData()
   const { pathname } = useLocation()
   const navigate = useNavigate()
 
@@ -94,6 +94,7 @@ export default function Layout() {
             <Kpi color="info" icono="bi-check2-circle" titulo="Lugares Libres" valor={lugaresLibres} nota={`Cupo máximo: ${LIMITE_ASESORADOS} por asesor`} />
           </div>
 
+          {error && <div className="alert alert-danger"><i className="bi bi-exclamation-triangle me-2"></i>{error}</div>}
           {cargando ? <p className="text-muted">Cargando…</p> : <Outlet />}
         </div>
       </div>

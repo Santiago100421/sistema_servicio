@@ -7,13 +7,25 @@ export const useData = () => useContext(DataContext)
 export function DataProvider({ children }) {
   const [profesores, setProfesores] = useState([])
   const [solicitudes, setSolicitudes] = useState([])
-  const [esAdmin, setEsAdmin] = useState(false)
+  const [programas, setProgramas] = useState([])
+  const [esAdmin, setEsAdmin] = useState(() => api.haySesion())
   const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
 
   const recargar = useCallback(async () => {
-    const [p, s] = await Promise.all([api.getProfesores(), api.getSolicitudes()])
-    setProfesores(p)
-    setSolicitudes(s)
+    try {
+      const [p, s, prog] = await Promise.all([
+        api.getProfesores(),
+        api.getSolicitudes(),
+        api.getProgramas(),
+      ])
+      setProfesores(p)
+      setSolicitudes(s)
+      setProgramas(prog)
+      setError('')
+    } catch (err) {
+      setError(err.message)
+    }
   }, [])
 
   useEffect(() => {
@@ -29,10 +41,15 @@ export function DataProvider({ children }) {
   const value = {
     profesores,
     solicitudes,
+    programas,
     esAdmin,
     cargando,
-    login: async (usuario, password) => setEsAdmin(await api.login(usuario, password)),
-    logout: () => setEsAdmin(false),
+    error,
+    login: async (correo, password) => setEsAdmin(await api.login(correo, password)),
+    logout: () => {
+      api.logout()
+      setEsAdmin(false)
+    },
     crearAlta: conRecarga(api.crearSolicitudAlta),
     crearBaja: conRecarga(api.crearSolicitudBaja),
     resolver: conRecarga(api.resolverSolicitud),

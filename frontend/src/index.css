@@ -1,7 +1,44 @@
+/* ===== Tema guinda (cambia aquí los colores del sistema) ===== */
+:root {
+  --guinda: #6e1a42;
+  --guinda-oscuro: #4e1030;
+  --guinda-claro: #f1dde6;
+
+  /* Sobrescribe el "primary" de Bootstrap */
+  --bs-primary: #6e1a42;
+  --bs-primary-rgb: 110, 26, 66;
+  --bs-primary-bg-subtle: #f1dde6;
+  --bs-primary-border-subtle: #dcb3c7;
+  --bs-primary-text-emphasis: #4e1030;
+  --bs-link-color: #6e1a42;
+  --bs-link-color-rgb: 110, 26, 66;
+  --bs-link-hover-color: #4e1030;
+  --bs-link-hover-color-rgb: 78, 16, 48;
+}
+
 body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-.sidebar { background-color: #13254c; min-height: 100vh; color: white; }
-.sidebar .nav-link { color: #cbd5e1; padding: 12px 18px; border-radius: 8px; margin-bottom: 8px; cursor: pointer; font-weight: 500; transition: all 0.2s; }
-.sidebar .nav-link.active, .sidebar .nav-link:hover { background-color: #1d63dc; color: white; }
+
+.sidebar { background-color: var(--guinda-oscuro); min-height: 100vh; color: white; }
+.sidebar .nav-link { color: #e6d3dd; padding: 12px 18px; border-radius: 8px; margin-bottom: 8px; cursor: pointer; font-weight: 500; transition: all 0.2s; }
+.sidebar .nav-link.active, .sidebar .nav-link:hover { background-color: var(--guinda); color: white; }
+.sidebar .text-info { color: #f0c9dc !important; }
+
 .stat-card { border-radius: 12px; border: none; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
-.detail-header { background-color: #13254c; color: white; border-radius: 12px 12px 0 0; padding: 14px 20px; }
+.detail-header { background-color: var(--guinda-oscuro); color: white; border-radius: 12px 12px 0 0; padding: 14px 20px; }
 .modal-fondo { background: rgba(0, 0, 0, 0.5); }
+
+/* Botones y controles con el color guinda */
+.btn-primary {
+  --bs-btn-bg: var(--guinda); --bs-btn-border-color: var(--guinda);
+  --bs-btn-hover-bg: var(--guinda-oscuro); --bs-btn-hover-border-color: var(--guinda-oscuro);
+  --bs-btn-active-bg: var(--guinda-oscuro); --bs-btn-active-border-color: var(--guinda-oscuro);
+  --bs-btn-disabled-bg: var(--guinda); --bs-btn-disabled-border-color: var(--guinda);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--guinda); --bs-btn-border-color: var(--guinda);
+  --bs-btn-hover-bg: var(--guinda); --bs-btn-hover-border-color: var(--guinda);
+  --bs-btn-active-bg: var(--guinda); --bs-btn-active-border-color: var(--guinda);
+  --bs-btn-disabled-color: var(--guinda); --bs-btn-disabled-border-color: var(--guinda);
+}
+.form-control:focus, .form-select:focus { border-color: #b0507a; box-shadow: 0 0 0 0.25rem rgba(110, 26, 66, 0.2); }
+.alert-primary { --bs-alert-color: var(--guinda-oscuro); --bs-alert-bg: var(--guinda-claro); --bs-alert-border-color: #dcb3c7; }

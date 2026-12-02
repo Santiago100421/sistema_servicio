@@ -6,14 +6,14 @@ import { BadgeTipo, DetalleSolicitud } from '../components/SolicitudInfo'
 
 function LoginAdmin() {
   const { login } = useData()
-  const [usuario, setUsuario] = useState('')
+  const [correo, setCorreo] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
 
   const entrar = async (e) => {
     e.preventDefault()
     try {
-      await login(usuario, password)
+      await login(correo, password)
     } catch (err) {
       setError(err.message)
     }
@@ -30,8 +30,8 @@ function LoginAdmin() {
           </div>
           <form onSubmit={entrar}>
             <div className="mb-3">
-              <label className="form-label fw-semibold">Usuario</label>
-              <input className="form-control" value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" required />
+              <label className="form-label fw-semibold">Correo</label>
+              <input type="email" className="form-control" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="admin@ipn.mx" autoComplete="username" required />
             </div>
             <div className="mb-4">
               <label className="form-label fw-semibold">Contraseña</label>

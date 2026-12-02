@@ -1,0 +1,4 @@
+ALTER TABLE alumno ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE alumno ADD COLUMN IF NOT EXISTS fecha_baja DATE;
+
+CREATE INDEX IF NOT EXISTS ix_alumno_asesor_activo ON alumno (id_asesor) WHERE activo;
