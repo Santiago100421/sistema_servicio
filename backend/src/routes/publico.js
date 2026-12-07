@@ -16,7 +16,7 @@ router.get('/asesores', async (req, res) => {
       ) ORDER BY al.nombre) FILTER (WHERE al.id_alumno IS NOT NULL), '[]'::json) AS alumnos
     FROM asesor a
     LEFT JOIN programa p ON p.id_programa = a.id_programa
-    LEFT JOIN alumno al ON al.id_asesor = a.id_asesor AND al.activo
+    LEFT JOIN alumno al ON al.id_asesor = a.id_asesor
     GROUP BY a.id_asesor, p.nombre
     ORDER BY a.nombre`)
   res.json(rows)

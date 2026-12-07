@@ -8,6 +8,10 @@ import asesores from './routes/asesores.js'
 import solicitudes from './routes/solicitudes.js'
 
 const app = express()
+if (!process.env.JWT_SECRET) {
+  throw new Error('Falta JWT_SECRET en las variables de entorno')
+}
+const PORT = process.env.PORT || 3000
 app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:5173' }))
 app.use(express.json())
 
@@ -17,7 +21,7 @@ app.get('/api/salud', async (req, res) => {
     res.json({ ok: true, asesores: Number(rows[0].count) })
   } catch (err) {
     console.error(err)
-    res.status(500).json({ ok: false, error: err.message })
+    res.status(500).json({ ok: false, error: 'Error del servidor' })
   }
 })
 
@@ -28,7 +32,8 @@ app.use('/api', solicitudes)
 
 app.use((err, req, res, next) => {
   console.error(err)
-  res.status(err.status || 500).json({ error: err.message || 'Error del servidor' })
+  const status = err.status || 500
+  res.status(status).json({ error: status < 500 ? err.message : 'Error del servidor' })
 })
 
-app.listen(process.env.PORT, () => console.log(`API en http://localhost:${process.env.PORT}`))
+app.listen(PORT, () => console.log(`API en http://localhost:${PORT}`))

@@ -4,10 +4,12 @@ import { requiereAdmin } from '../middleware/auth.js'
 
 const router = Router()
 const LIMITE = 5
+const RE_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const RE_BOLETA = /^[0-9A-Za-z]{5,20}$/
 
-async function contarActivos(client, idAsesor) {
+async function contarAlumnos(client, idAsesor) {
   const { rows } = await client.query(
-    'SELECT COUNT(*)::int AS n FROM alumno WHERE id_asesor = $1 AND activo',
+    'SELECT COUNT(*)::int AS n FROM alumno WHERE id_asesor = $1',
     [idAsesor]
   )
   return rows[0].n
@@ -15,30 +17,30 @@ async function contarActivos(client, idAsesor) {
 
 // Solicitud de ALTA (pública)
 router.post('/solicitudes/alta', async (req, res) => {
-  const { profId, boleta, nombre, correo, id_subprograma } = req.body
-  const matricula = String(boleta ?? '').trim()
-  if (!profId || !matricula || !nombre?.trim() || !correo?.trim()) {
+  const profId = Number(req.body.profId)
+  const idSub = Number(req.body.id_subprograma)
+  const matricula = String(req.body.boleta ?? '').trim()
+  const nombre = String(req.body.nombre ?? '').trim()
+  const correo = String(req.body.correo ?? '').trim()
+
+  if (!Number.isInteger(profId) || !matricula || !nombre || !correo) {
     return res.status(400).json({ error: 'Completa todos los datos del alumno.' })
   }
-  if (!id_subprograma) {
-    return res.status(400).json({ error: 'Selecciona un subprograma.' })
+  if (!RE_BOLETA.test(matricula)) return res.status(400).json({ error: 'La boleta no es válida.' })
+  if (nombre.length > 150) return res.status(400).json({ error: 'El nombre es demasiado largo.' })
+  if (correo.length > 150 || !RE_CORREO.test(correo)) {
+    return res.status(400).json({ error: 'El correo no es válido.' })
   }
+  if (!Number.isInteger(idSub)) return res.status(400).json({ error: 'Selecciona un subprograma.' })
 
   const asesor = await pool.query('SELECT 1 FROM asesor WHERE id_asesor = $1', [profId])
   if (asesor.rowCount === 0) return res.status(400).json({ error: 'Selecciona un profesor válido.' })
 
-  const activos = await pool.query(
-    'SELECT COUNT(*)::int AS n FROM alumno WHERE id_asesor = $1 AND activo',
-    [profId]
-  )
-  if (activos.rows[0].n >= LIMITE) {
+  if ((await contarAlumnos(pool, profId)) >= LIMITE) {
     return res.status(400).json({ error: `Este profesor ya alcanzó el límite de ${LIMITE} alumnos.` })
   }
 
-  const yaActivo = await pool.query(
-    'SELECT 1 FROM alumno WHERE matricula = $1 AND activo LIMIT 1',
-    [matricula]
-  )
+  const yaActivo = await pool.query('SELECT 1 FROM alumno WHERE matricula = $1 LIMIT 1', [matricula])
   if (yaActivo.rowCount) return res.status(400).json({ error: 'Esa boleta ya tiene un asesor activo.' })
 
   const pendiente = await pool.query(
@@ -49,26 +51,42 @@ router.post('/solicitudes/alta', async (req, res) => {
     return res.status(400).json({ error: 'Esa boleta ya tiene una solicitud de alta pendiente.' })
   }
 
-  const sp = await pool.query('SELECT 1 FROM subprograma WHERE id_subprograma = $1', [id_subprograma])
+  const sp = await pool.query('SELECT 1 FROM subprograma WHERE id_subprograma = $1', [idSub])
   if (sp.rowCount === 0) return res.status(400).json({ error: 'El subprograma no existe.' })
 
-  await pool.query(
-    `INSERT INTO solicitud (tipo, id_asesor, matricula, nombre_alumno, correo_alumno, id_subprograma)
-     VALUES ('ALTA', $1, $2, $3, $4, $5)`,
-    [profId, matricula, nombre.trim(), correo.trim(), id_subprograma]
-  )
+  try {
+    await pool.query(
+      `INSERT INTO solicitud (tipo, id_asesor, matricula, nombre_alumno, correo_alumno, id_subprograma)
+       VALUES ('ALTA', $1, $2, $3, $4, $5)`,
+      [profId, matricula, nombre, correo, idSub]
+    )
+  } catch (e) {
+    if (e.code === '23505') {
+      return res.status(409).json({ error: 'Esa boleta ya tiene una solicitud de alta pendiente.' })
+    }
+    throw e
+  }
   res.status(201).json({ ok: true })
 })
 
-// Solicitud de BAJA (pública)
+// Solicitud de BAJA o EGRESO (pública)
 router.post('/solicitudes/baja', async (req, res) => {
-  const { profId, boleta, motivo } = req.body
-  const matricula = String(boleta ?? '').trim()
-  if (!profId || !matricula) return res.status(400).json({ error: 'Selecciona un alumno.' })
-  if (!motivo?.trim()) return res.status(400).json({ error: 'Escribe el motivo de la baja.' })
+  const profId = Number(req.body.profId)
+  const matricula = String(req.body.boleta ?? '').trim()
+  const motivo = String(req.body.motivo ?? '').trim()
+  const tipoSalida = req.body.tipoSalida ?? 'BAJA'
+
+  if (!Number.isInteger(profId) || !matricula) {
+    return res.status(400).json({ error: 'Selecciona un alumno.' })
+  }
+  if (!['BAJA', 'EGRESO'].includes(tipoSalida)) {
+    return res.status(400).json({ error: 'Tipo de salida no válido.' })
+  }
+  if (!motivo) return res.status(400).json({ error: 'Escribe el motivo de la baja.' })
+  if (motivo.length > 500) return res.status(400).json({ error: 'El motivo es demasiado largo.' })
 
   const { rows } = await pool.query(
-    'SELECT id_alumno, nombre, correo FROM alumno WHERE matricula = $1 AND id_asesor = $2 AND activo',
+    'SELECT id_alumno, nombre, correo FROM alumno WHERE matricula = $1 AND id_asesor = $2',
     [matricula, profId]
   )
   const alumno = rows[0]
@@ -82,20 +100,28 @@ router.post('/solicitudes/baja', async (req, res) => {
     return res.status(400).json({ error: 'Ese alumno ya tiene una baja en revisión.' })
   }
 
-  await pool.query(
-    `INSERT INTO solicitud (tipo, id_asesor, matricula, nombre_alumno, correo_alumno, id_alumno, motivo)
-     VALUES ('BAJA', $1, $2, $3, $4, $5, $6)`,
-    [profId, matricula, alumno.nombre, alumno.correo, alumno.id_alumno, motivo.trim()]
-  )
+  try {
+    await pool.query(
+      `INSERT INTO solicitud (tipo, id_asesor, matricula, nombre_alumno, correo_alumno,
+                              id_alumno, motivo, tipo_salida)
+       VALUES ('BAJA', $1, $2, $3, $4, $5, $6, $7)`,
+      [profId, matricula, alumno.nombre, alumno.correo, alumno.id_alumno, motivo, tipoSalida]
+    )
+  } catch (e) {
+    if (e.code === '23505') {
+      return res.status(409).json({ error: 'Ese alumno ya tiene una baja en revisión.' })
+    }
+    throw e
+  }
   res.status(201).json({ ok: true })
 })
 
 // Aprobar / rechazar (solo administrador)
 router.patch('/solicitudes/:id', requiereAdmin, async (req, res) => {
   const id = Number(req.params.id)
-  const aceptar = Boolean(req.body.aceptar)
+  const aceptar = req.body.aceptar === true
   const comentario = req.body.comentario?.trim() || null
-  if (!id) return res.status(400).json({ error: 'Id inválido.' })
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Id inválido.' })
 
   const client = await pool.connect()
   try {
@@ -113,105 +139,98 @@ router.patch('/solicitudes/:id', requiereAdmin, async (req, res) => {
 
     let idAlumno = sol.id_alumno
     let idEgresado = sol.id_egresado
+    let idBaja = sol.id_baja
+    let estatus = aceptar ? 'APROBADA' : 'RECHAZADA'
+    let comentarioFinal = comentario
 
     if (aceptar && sol.tipo === 'ALTA') {
-      const activos = await contarActivos(client, sol.id_asesor)
-      if (activos >= LIMITE) {
+      if ((await contarAlumnos(client, sol.id_asesor)) >= LIMITE) {
         await client.query('ROLLBACK')
-        return res.status(400).json({ error: `El profesor ya alcanzó su límite de ${LIMITE} alumnos.` })
+        return res.status(409).json({ error: `El profesor ya alcanzó su límite de ${LIMITE} alumnos.` })
       }
 
-      const existente = await client.query(
-        'SELECT id_alumno, activo FROM alumno WHERE matricula = $1',
-        [sol.matricula]
+      const existente = await client.query('SELECT 1 FROM alumno WHERE matricula = $1', [sol.matricula])
+      if (existente.rowCount) {
+        await client.query('ROLLBACK')
+        return res.status(409).json({ error: 'Esa boleta ya tiene un asesor activo.' })
+      }
+
+      const ins = await client.query(
+        `INSERT INTO alumno (matricula, nombre, correo, id_subprograma, id_asesor)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id_alumno`,
+        [sol.matricula, sol.nombre_alumno, sol.correo_alumno, sol.id_subprograma, sol.id_asesor]
       )
-      if (existente.rows[0]?.activo) {
-        await client.query('ROLLBACK')
-        return res.status(400).json({ error: 'Esa boleta ya tiene un asesor activo.' })
-      }
-
-      if (existente.rows[0]) {
-        idAlumno = existente.rows[0].id_alumno
-        await client.query(
-          `UPDATE alumno
-              SET activo = true, fecha_baja = NULL, id_asesor = $1, id_subprograma = $2,
-                  nombre = $3, correo = $4, fecha_ingreso = CURRENT_DATE
-            WHERE id_alumno = $5`,
-          [sol.id_asesor, sol.id_subprograma, sol.nombre_alumno, sol.correo_alumno, idAlumno]
-        )
-      } else {
-        const ins = await client.query(
-          `INSERT INTO alumno (matricula, nombre, correo, id_subprograma, id_asesor)
-           VALUES ($1, $2, $3, $4, $5) RETURNING id_alumno`,
-          [sol.matricula, sol.nombre_alumno, sol.correo_alumno, sol.id_subprograma, sol.id_asesor]
-        )
-        idAlumno = ins.rows[0].id_alumno
-      }
+      idAlumno = ins.rows[0].id_alumno
     }
 
     if (aceptar && sol.tipo === 'BAJA') {
-      if (!sol.id_alumno) {
-        await client.query('ROLLBACK')
-        return res.status(400).json({ error: 'La solicitud de baja no tiene alumno asociado.' })
-      }
-
-      const { rows: alRows } = await client.query(
-        `SELECT matricula, nombre, correo, id_subprograma, id_asesor, id_coasesor,
-                semestre_actual, fecha_ingreso
-           FROM alumno WHERE id_alumno = $1`,
-        [sol.id_alumno]
-      )
+      const { rows: alRows } = sol.id_alumno
+        ? await client.query(
+            `SELECT matricula, nombre, correo, id_subprograma, id_asesor, id_coasesor,
+                    semestre_actual, fecha_ingreso
+               FROM alumno WHERE id_alumno = $1`,
+            [sol.id_alumno]
+          )
+        : { rows: [] }
       const al = alRows[0]
+
       if (!al) {
-        await client.query('ROLLBACK')
-        return res.status(400).json({ error: 'El alumno de la solicitud ya no existe.' })
+        // El alumno ya salió por otro lado (p. ej. egreso automático por semestres)
+        estatus = 'RECHAZADA'
+        comentarioFinal = 'El alumno ya no está activo (egresó o ya fue dado de baja).'
+        idAlumno = null
+      } else if (sol.tipo_salida === 'EGRESO') {
+        const eg = await client.query(
+          `INSERT INTO alumno_egresado
+             (matricula, nombre, correo, id_subprograma, id_asesor, id_coasesor,
+              semestres_cursados, fecha_ingreso, fecha_egreso)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_DATE)
+           ON CONFLICT (matricula) DO UPDATE SET
+             nombre = EXCLUDED.nombre, correo = EXCLUDED.correo,
+             id_subprograma = EXCLUDED.id_subprograma, id_asesor = EXCLUDED.id_asesor,
+             id_coasesor = EXCLUDED.id_coasesor,
+             semestres_cursados = EXCLUDED.semestres_cursados,
+             fecha_ingreso = EXCLUDED.fecha_ingreso, fecha_egreso = CURRENT_DATE
+           RETURNING id_egresado`,
+          [al.matricula, al.nombre, al.correo, al.id_subprograma, al.id_asesor,
+           al.id_coasesor, al.semestre_actual, al.fecha_ingreso]
+        )
+        idEgresado = eg.rows[0].id_egresado
+        await client.query('DELETE FROM alumno WHERE id_alumno = $1', [sol.id_alumno])
+        idAlumno = null
+      } else {
+        const b = await client.query(
+          `INSERT INTO alumno_baja
+             (matricula, nombre, correo, id_subprograma, id_asesor, id_coasesor,
+              fecha_ingreso, motivo)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id_baja`,
+          [al.matricula, al.nombre, al.correo, al.id_subprograma, al.id_asesor,
+           al.id_coasesor, al.fecha_ingreso, sol.motivo]
+        )
+        idBaja = b.rows[0].id_baja
+        await client.query('DELETE FROM alumno WHERE id_alumno = $1', [sol.id_alumno])
+        idAlumno = null
       }
-
-      const eg = await client.query(
-        `INSERT INTO alumno_egresado
-           (matricula, nombre, correo, id_subprograma, id_asesor, id_coasesor,
-            semestres_cursados, fecha_ingreso, fecha_egreso)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_DATE)
-         ON CONFLICT (matricula) DO UPDATE SET
-           nombre = EXCLUDED.nombre,
-           correo = EXCLUDED.correo,
-           id_subprograma = EXCLUDED.id_subprograma,
-           id_asesor = EXCLUDED.id_asesor,
-           id_coasesor = EXCLUDED.id_coasesor,
-           semestres_cursados = EXCLUDED.semestres_cursados,
-           fecha_ingreso = EXCLUDED.fecha_ingreso,
-           fecha_egreso = CURRENT_DATE
-         RETURNING id_egresado`,
-        [
-          al.matricula,
-          al.nombre,
-          al.correo,
-          al.id_subprograma,
-          al.id_asesor,
-          al.id_coasesor,
-          al.semestre_actual,
-          al.fecha_ingreso,
-        ]
-      )
-      idEgresado = eg.rows[0].id_egresado
-
-      await client.query('DELETE FROM alumno WHERE id_alumno = $1', [sol.id_alumno])
-      idAlumno = null
     }
 
-    const estatus = aceptar ? 'APROBADA' : 'RECHAZADA'
     await client.query(
       `UPDATE solicitud
           SET estatus = $1, resuelta_en = now(), id_admin = $2, comentario_admin = $3,
-              id_alumno = $4, id_egresado = $5
-        WHERE id_solicitud = $6`,
-      [estatus, req.admin.id, comentario, idAlumno, idEgresado, id]
+              id_alumno = $4, id_egresado = $5, id_baja = $6
+        WHERE id_solicitud = $7`,
+      [estatus, req.admin.id, comentarioFinal, idAlumno, idEgresado, idBaja, id]
     )
 
     await client.query('COMMIT')
     res.json({ ok: true, estatus })
   } catch (e) {
-    await client.query('ROLLBACK')
+    await client.query('ROLLBACK').catch(() => {})
+    if (e.code === 'P0001') {
+      return res.status(409).json({ error: `El profesor ya alcanzó su límite de ${LIMITE} alumnos.` })
+    }
+    if (e.code === '23505') {
+      return res.status(409).json({ error: 'Ya existe un registro con esos datos (boleta o correo).' })
+    }
     throw e
   } finally {
     client.release()
